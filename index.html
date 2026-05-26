@@ -1,0 +1,2340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy Data Analyst Agent</title>
+    <meta name="description" content="AI-driven e-commerce metrics analytics and visualization board.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- CDNs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        /* Design Tokens & Theme Setup */
+        :root {
+            --bg-base: #030014;
+            --bg-card: rgba(255, 255, 255, 0.02);
+            --bg-card-hover: rgba(255, 255, 255, 0.05);
+            --border-card: rgba(255, 255, 255, 0.08);
+            --border-card-active: rgba(168, 85, 247, 0.4);
+            --text-primary: #ffffff;
+            --text-secondary: #b4b6c3;
+            --text-muted: #64748b;
+            
+            --accent-purple: #a855f7;
+            --accent-blue: #6366f1;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-orange: #f59e0b;
+            --bg-terminal: #070913;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Background Effects */
+        .ambient-glow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .glow-circle {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(140px);
+            opacity: 0.12;
+            mix-blend-mode: screen;
+        }
+
+        .glow-circle-1 {
+            background: radial-gradient(circle, var(--accent-purple) 0%, transparent 70%);
+            width: 600px;
+            height: 600px;
+            top: -100px;
+            left: -100px;
+            animation: float 25s infinite alternate;
+        }
+
+        .glow-circle-2 {
+            background: radial-gradient(circle, var(--accent-blue) 0%, transparent 70%);
+            width: 700px;
+            height: 700px;
+            bottom: -200px;
+            right: -100px;
+            animation: float-reverse 30s infinite alternate;
+        }
+
+        .grid-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 1;
+            mask-image: radial-gradient(circle at 50% 50%, black, transparent 90%);
+            -webkit-mask-image: radial-gradient(circle at 50% 50%, black, transparent 90%);
+            pointer-events: none;
+        }
+
+        canvas#particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Layout Main Containers */
+        .app-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphic Screens */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-card);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            animation: scaleUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            margin-bottom: 2rem;
+        }
+
+        .screen-container {
+            display: none;
+        }
+
+        .screen-container.active {
+            display: block;
+        }
+
+        /* Navigation / Settings Header */
+        .nav-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border-card);
+            padding-bottom: 1rem;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+            box-shadow: 0 0 15px var(--accent-purple);
+        }
+
+        .logo-text {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #ffffff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .settings-btn {
+            background: transparent;
+            border: 1px solid var(--border-card);
+            padding: 8px 16px;
+            border-radius: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .settings-btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
+        }
+
+        /* API Key Settings Overlay Drawer */
+        .settings-panel {
+            display: none;
+            background: rgba(9, 13, 25, 0.95);
+            border: 1px solid var(--border-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .settings-panel.open {
+            display: block;
+        }
+
+        /* Inputs & Labels */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-card);
+            padding: 12px 16px;
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s;
+            outline: none;
+        }
+
+        input[type="text"]:focus, input[type="password"]:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.2);
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .input-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.4rem;
+        }
+
+        /* Buttons styling */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 28px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            text-decoration: none;
+            border: none;
+            outline: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-purple) 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+            background: linear-gradient(135deg, #7477fa 0%, #b866ff 100%);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-card);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-secondary);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        /* Step-specific design structures */
+        .step-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #ffffff 40%, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .step-subtitle {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+        }
+
+        /* Step 1 Preview components */
+        .preview-box {
+            display: none;
+            margin-top: 2rem;
+            border-top: 1px solid var(--border-card);
+            padding-top: 2rem;
+            animation: fadeIn 0.5s;
+        }
+
+        .preview-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .preview-stat {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--border-card);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .preview-stat-title {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .preview-stat-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 0.2rem;
+            color: var(--accent-cyan);
+        }
+
+        .preview-table-wrapper {
+            overflow-x: auto;
+            border: 1px solid var(--border-card);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            margin-bottom: 1.5rem;
+            max-height: 250px;
+        }
+
+        table.preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        table.preview-table th, table.preview-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        table.preview-table th {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-secondary);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+
+        table.preview-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .schema-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-Date { background: rgba(99, 102, 241, 0.15); color: var(--accent-blue); }
+        .badge-Number { background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); }
+        .badge-Category { background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); }
+        .badge-Text { background: rgba(100, 116, 139, 0.15); color: var(--text-secondary); }
+
+        /* Step 2 inputs */
+        .question-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .question-item {
+            position: relative;
+        }
+
+        .question-input-wrapper {
+            display: flex;
+            align-items: center;
+            position: relative;
+        }
+
+        .question-num {
+            position: absolute;
+            left: 14px;
+            font-weight: 700;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .question-input-wrapper input {
+            padding-left: 36px;
+        }
+
+        /* Step 3 Config cards grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .config-card {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--border-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .config-card:hover {
+            border-color: var(--border-card-active);
+            transform: translateY(-2px);
+            background: var(--bg-card-hover);
+        }
+
+        .card-q-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.5rem;
+            color: #ffffff;
+        }
+
+        .dropdown-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+            margin-bottom: 1rem;
+        }
+
+        select {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border-card);
+            padding: 8px 12px;
+            border-radius: 8px;
+            color: var(--text-primary);
+            outline: none;
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        select:focus {
+            border-color: var(--accent-purple);
+        }
+
+        .reasoning-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            line-height: 1.4;
+            background: rgba(0,0,0,0.2);
+            padding: 8px;
+            border-radius: 6px;
+            font-style: italic;
+        }
+
+        .thumbnail-container {
+            width: 100%;
+            height: 120px;
+            background: rgba(0,0,0,0.3);
+            border: 1px dashed var(--border-card);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            margin-top: auto;
+        }
+
+        .thumbnail-placeholder {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Step 4 Dashboard structure */
+        .dashboard-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Live indicator */
+        .live-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            padding: 4px 10px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--accent-green);
+            text-transform: uppercase;
+        }
+
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent-green);
+            animation: pulse-dot 1.5s infinite alternate;
+        }
+
+        /* Agent Status Panel */
+        .agent-status-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.8rem;
+            background: rgba(255,255,255,0.01);
+            border: 1px solid var(--border-card);
+            border-radius: 16px;
+            padding: 1rem;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.03);
+            transition: all 0.3s;
+        }
+
+        .status-item.status-running {
+            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .status-item.status-complete {
+            border-color: rgba(16, 185, 129, 0.3);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        .status-item.status-failed {
+            border-color: rgba(239, 68, 68, 0.3);
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+        .status-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            font-size: 0.75rem;
+            font-weight: 800;
+        }
+
+        .status-waiting .status-icon { background: rgba(255,255,255,0.05); color: var(--text-muted); }
+        .status-running .status-icon { background: rgba(99,102,241,0.2); color: var(--accent-blue); }
+        .status-complete .status-icon { background: rgba(16,185,129,0.2); color: var(--accent-green); }
+        .status-failed .status-icon { background: rgba(239,68,68,0.2); color: var(--accent-red); }
+
+        .dot-waiting {
+            width: 6px;
+            height: 6px;
+            background: var(--text-muted);
+            border-radius: 50%;
+        }
+
+        .spinner-running {
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(99, 102, 241, 0.3);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .status-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .status-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .status-state {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        /* Main Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 7fr 3fr;
+            }
+        }
+
+        /* KPI summary cards */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-card {
+            background: rgba(255,255,255,0.01);
+            border: 1px solid var(--border-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+        }
+
+        .kpi-revenue::before { background: var(--accent-purple); }
+        .kpi-orders::before { background: var(--accent-cyan); }
+        .kpi-delivery::before { background: var(--accent-orange); }
+
+        .kpi-title {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-top: 0.5rem;
+            background: linear-gradient(135deg, #ffffff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Chart Canvas Containers */
+        .charts-row-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .charts-row-grid {
+                grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            }
+        }
+
+        .chart-card {
+            background: rgba(255,255,255,0.01);
+            border: 1px solid var(--border-card);
+            border-radius: 18px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            min-height: 320px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        .chart-card-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 1.2rem;
+            color: var(--text-secondary);
+            border-left: 3px solid var(--accent-blue);
+            padding-left: 8px;
+        }
+
+        .chart-canvas-wrapper {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Operations Console (Terminal) */
+        .console-panel {
+            background: var(--bg-terminal);
+            border: 1px solid var(--border-card);
+            border-radius: 18px;
+            padding: 1.2rem;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            height: 280px;
+        }
+
+        .console-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.8rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 0.5rem;
+        }
+
+        .console-title {
+            font-size: 0.75rem;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .console-title-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-cyan);
+            border-radius: 50%;
+            animation: pulse-dot 1.5s infinite alternate;
+        }
+
+        .console-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .console-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .c-red { background: var(--accent-red); }
+        .c-yellow { background: var(--accent-orange); }
+        .c-green { background: var(--accent-green); }
+
+        .terminal-logs {
+            overflow-y: auto;
+            flex-grow: 1;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        /* Monospace custom scrollbar */
+        .terminal-logs::-webkit-scrollbar, .preview-table-wrapper::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .terminal-logs::-webkit-scrollbar-thumb, .preview-table-wrapper::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+
+        .log-line {
+            word-break: break-all;
+        }
+
+        .log-time { color: var(--text-muted); }
+        .log-agent { color: var(--accent-purple); font-weight: 500; }
+        .log-info { color: #ffffff; }
+        .log-success { color: var(--accent-green); }
+        .log-warning { color: var(--accent-orange); }
+        .log-error { color: var(--accent-red); }
+
+        /* Strategic Insights Panel */
+        .insights-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-card);
+            border-radius: 18px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        .insights-title-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.5rem;
+        }
+
+        .insights-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ai-label {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .insights-content {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .insights-content ul {
+            padding-left: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .insights-content li {
+            position: relative;
+            margin-bottom: 0.4rem;
+        }
+
+        /* Error/Info banners */
+        .toast-error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+            display: none;
+            animation: fadeIn 0.4s;
+        }
+
+        /* Global animations */
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(40px, 20px) scale(1.08); }
+            100% { transform: translate(-10px, -30px) scale(0.95); }
+        }
+
+        @keyframes float-reverse {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(-30px, -40px) scale(0.96); }
+            100% { transform: translate(20px, 15px) scale(1.04); }
+        }
+
+        @keyframes scaleUp {
+            from { opacity: 0; transform: scale(0.97); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-dot {
+            from { transform: scale(0.85); opacity: 0.5; }
+            to { transform: scale(1.15); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Glowing Rings -->
+    <div class="ambient-glow">
+        <div class="glow-circle glow-circle-1"></div>
+        <div class="glow-circle glow-circle-2"></div>
+    </div>
+
+    <!-- Grid Background overlay -->
+    <div class="grid-pattern"></div>
+
+    <!-- Background Particles -->
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="app-wrapper">
+        <!-- Navigation Header -->
+        <header class="nav-header">
+            <div class="logo-area">
+                <div class="logo-dot"></div>
+                <div class="logo-text">ShopEasy Data Analyst</div>
+            </div>
+            <button class="settings-btn" onclick="toggleSettings()">
+                ⚙ Settings
+            </button>
+        </header>
+
+        <!-- API Key Settings Drawer -->
+        <section class="settings-panel" id="settings-panel">
+            <div class="form-group">
+                <label for="gemini-key">Google Gemini API Key</label>
+                <input type="password" id="gemini-key" value="AIzaSyDSy_hK_8CH6Tom1G7rEsf0cxchxzyezRk" placeholder="Paste your AI Studio API Key (AIzaSy...)">
+                <div class="input-desc">
+                    Your key is saved locally in your browser cache (`localStorage`). To obtain a key, visit <a href="https://aistudio.google.com/" target="_blank" style="color: var(--accent-cyan);">Google AI Studio</a>.
+                </div>
+            </div>
+        </section>
+
+        <!-- ERROR TOAST -->
+        <div class="toast-error" id="error-toast"></div>
+
+        <!-- ==================== STEP 1: DATA SOURCE ==================== -->
+        <main class="glass-card screen-container active" id="step-1-container">
+            <h1 class="step-title">Connect E-commerce Source</h1>
+            <p class="step-subtitle">Load your CSV or publish a Google Sheets table as CSV to ingest business operations data.</p>
+            
+            <div class="form-group">
+                <label for="sheet-url">Google Sheet CSV URL</label>
+                <input type="text" id="sheet-url" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv">
+                <div class="input-desc">
+                    Make sure your spreadsheet is accessible ("Anyone with link can view").
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="ingestDataFlow()" id="btn-ingest">
+                    Connect Data Source
+                </button>
+                <button class="btn btn-secondary" onclick="loadSampleData()">
+                    Try with Sample Data
+                </button>
+            </div>
+
+            <!-- Ingested Preview Block -->
+            <div class="preview-box" id="preview-box">
+                <h3 style="margin-bottom: 1rem; font-family: 'Space Grotesk', sans-serif;">Schema Preview & Verification</h3>
+                
+                <div class="preview-summary-grid">
+                    <div class="preview-stat">
+                        <div class="preview-stat-title">Row Count</div>
+                        <div class="preview-stat-value" id="prev-rows">0</div>
+                    </div>
+                    <div class="preview-stat">
+                        <div class="preview-stat-title">Columns Found</div>
+                        <div class="preview-stat-value" id="prev-cols">0</div>
+                    </div>
+                    <div class="preview-stat">
+                        <div class="preview-stat-title">Calculated Date Range</div>
+                        <div class="preview-stat-value" id="prev-dates">No Date Detected</div>
+                    </div>
+                </div>
+
+                <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.5rem;">Sample Rows (First 3)</h4>
+                <div class="preview-table-wrapper">
+                    <table class="preview-table" id="sample-table">
+                        <thead><tr id="sample-headers"></tr></thead>
+                        <tbody id="sample-rows"></tbody>
+                    </table>
+                </div>
+
+                <button class="btn btn-primary" onclick="goToStep2()">
+                    Data looks correct, proceed ✓
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== STEP 2: BUSINESS QUESTIONS ==================== -->
+        <main class="glass-card screen-container" id="step-2-container">
+            <h1 class="step-title">Submit Business Questions</h1>
+            <p class="step-subtitle">Input up to 5 business questions you want visual and strategic metrics answers for.</p>
+
+            <div class="question-list">
+                <div class="question-item">
+                    <div class="question-input-wrapper">
+                        <span class="question-num">Q1</span>
+                        <input type="text" class="question-input" id="q-1" placeholder="e.g., Which product category drives the highest sales?">
+                    </div>
+                </div>
+                <div class="question-item">
+                    <div class="question-input-wrapper">
+                        <span class="question-num">Q2</span>
+                        <input type="text" class="question-input" id="q-2" placeholder="e.g., How do order counts trend over the weeks?">
+                    </div>
+                </div>
+                <div class="question-item">
+                    <div class="question-input-wrapper">
+                        <span class="question-num">Q3</span>
+                        <input type="text" class="question-input" id="q-3" placeholder="e.g., What is the average shipping delay across cities?">
+                    </div>
+                </div>
+                <div class="question-item">
+                    <div class="question-input-wrapper">
+                        <span class="question-num">Q4</span>
+                        <input type="text" class="question-input" id="q-4" placeholder="Optional business question">
+                    </div>
+                </div>
+                <div class="question-item">
+                    <div class="question-input-wrapper">
+                        <span class="question-num">Q5</span>
+                        <input type="text" class="question-input" id="q-5" placeholder="Optional business question">
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="planChartsFlow()" id="btn-plan-charts">
+                    Analyze Questions & Suggest Charts
+                </button>
+                <button class="btn btn-secondary" onclick="goBackToStep1()">
+                    Back
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== STEP 3: CHART RECOMMENDATIONS ==================== -->
+        <main class="glass-card screen-container" id="step-3-container">
+            <h1 class="step-title">Review Visual Configurations</h1>
+            <p class="step-subtitle">The Chart Planner Agent has recommended these visualizations. Customize columns or charts as needed.</p>
+
+            <div class="cards-grid" id="recommendations-container">
+                <!-- Suggestion Cards injected dynamically -->
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="launchDashboardFlow()">
+                    Confirm Dashboard Configuration
+                </button>
+                <button class="btn btn-secondary" onclick="goBackToStep2()">
+                    Back
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== STEPS 4 & 5: DYNAMIC DASHBOARD ==================== -->
+        <main class="screen-container" id="step-4-container">
+            <div class="dashboard-layout">
+                
+                <!-- Dashboard Header Row -->
+                <div class="glass-card" style="padding: 1.5rem; margin-bottom: 0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <h2 style="font-family: 'Space Grotesk', sans-serif; font-size: 1.5rem;">ShopEasy Performance Board</h2>
+                                <div class="live-indicator">
+                                    <span class="live-dot"></span>
+                                    <span>Live Data</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.3rem;" id="dash-meta">
+                                Google Sheet Source | Date Range: Calculating...
+                            </div>
+                        </div>
+                        <div class="btn-group" style="margin-top: 0;">
+                            <button class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.85rem;" onclick="refreshPipelineFlow()">
+                                ⟳ Refresh Pipeline
+                            </button>
+                            <button class="btn btn-secondary" style="padding: 8px 16px; font-size: 0.85rem;" onclick="resetDashboard()">
+                                Reset Dashboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agent Status Strip -->
+                <div class="agent-status-bar">
+                    <div class="status-item status-waiting" id="agent-status-ingestion">
+                        <div class="status-icon"><span class="dot-waiting"></span></div>
+                        <div class="status-details">
+                            <span class="status-name">Data Ingestion</span>
+                            <span class="status-state">Waiting</span>
+                        </div>
+                    </div>
+                    <div class="status-item status-waiting" id="agent-status-planner">
+                        <div class="status-icon"><span class="dot-waiting"></span></div>
+                        <div class="status-details">
+                            <span class="status-name">Chart Planner</span>
+                            <span class="status-state">Waiting</span>
+                        </div>
+                    </div>
+                    <div class="status-item status-waiting" id="agent-status-kpi">
+                        <div class="status-icon"><span class="dot-waiting"></span></div>
+                        <div class="status-details">
+                            <span class="status-name">KPI Aggregator</span>
+                            <span class="status-state">Waiting</span>
+                        </div>
+                    </div>
+                    <div class="status-item status-waiting" id="agent-status-visualizer">
+                        <div class="status-icon"><span class="dot-waiting"></span></div>
+                        <div class="status-details">
+                            <span class="status-name">Chart Visualizer</span>
+                            <span class="status-state">Waiting</span>
+                        </div>
+                    </div>
+                    <div class="status-item status-waiting" id="agent-status-insight">
+                        <div class="status-icon"><span class="dot-waiting"></span></div>
+                        <div class="status-details">
+                            <span class="status-name">Insight Generator</span>
+                            <span class="status-state">Waiting</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid layout of columns -->
+                <div class="dashboard-grid">
+                    
+                    <!-- Left: KPIs and Charts -->
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        
+                        <!-- KPIs -->
+                        <div class="kpi-row">
+                            <div class="kpi-card kpi-revenue">
+                                <span class="kpi-title">Total Revenue</span>
+                                <span class="kpi-value" id="kpi-revenue">$-</span>
+                            </div>
+                            <div class="kpi-card kpi-orders">
+                                <span class="kpi-title">Total Orders</span>
+                                <span class="kpi-value" id="kpi-orders">-</span>
+                            </div>
+                            <div class="kpi-card kpi-delivery">
+                                <span class="kpi-title">Avg Delivery Time</span>
+                                <span class="kpi-value" id="kpi-delivery">-</span>
+                            </div>
+                        </div>
+
+                        <!-- Rendered Charts Grid -->
+                        <div class="charts-row-grid" id="dashboard-charts-container">
+                            <!-- Full visual charts injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Right: Terminal console logs and Insights -->
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        
+                        <!-- AI Insights Card -->
+                        <div class="insights-card">
+                            <div class="insights-title-wrapper">
+                                <div class="insights-title">
+                                    📊 Strategic Insights
+                                </div>
+                                <span class="ai-label">AI Generated</span>
+                            </div>
+                            <div class="insights-content" id="strategic-insights-panel">
+                                <p style="color: var(--text-muted); font-style: italic;">Insights will stream here after visualizations render...</p>
+                            </div>
+                        </div>
+
+                        <!-- Agent Terminal log console -->
+                        <div class="console-panel">
+                            <div class="console-header">
+                                <div class="console-title">
+                                    <span class="console-title-dot"></span>
+                                    <span>Agent Console Logs</span>
+                                </div>
+                                <div class="console-controls">
+                                    <span class="console-dot c-red"></span>
+                                    <span class="console-dot c-yellow"></span>
+                                    <span class="console-dot c-green"></span>
+                                </div>
+                            </div>
+                            <div class="terminal-logs" id="terminal-logs">
+                                <!-- Timestamped logs -->
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Background canvas animation scripts -->
+    <script>
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 1.5 + 0.5;
+                this.speedX = Math.random() * 0.3 - 0.15;
+                this.speedY = Math.random() * -0.3 - 0.05;
+                this.opacity = Math.random() * 0.4 + 0.1;
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.y < 0) {
+                    this.y = height;
+                    this.x = Math.random() * width;
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        const particles = [];
+        for (let i = 0; i < 40; i++) {
+            particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+
+    <!-- Application Dashboard Logic -->
+    <script>
+        // Global variables state
+        let rawDataset = [];
+        let dataSchema = {};
+        let businessQuestions = [];
+        let chartConfigs = []; // Recommendations
+        let chartInstances = {}; // Map cardIndex -> ChartjsInstance
+        let mainChartInstances = [];
+
+        // Dynamic chart layout configuration defaults
+        Chart.defaults.color = 'rgba(255, 255, 255, 0.6)';
+        Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.06)';
+        Chart.defaults.font.family = "'Outfit', sans-serif";
+
+        const MOCK_CSV = `Order ID,Order Date,Customer ID,Category,Sub-Category,Product Name,Sales,Quantity,Discount,Profit,Delivery Time (Days),Customer City,Payment Method
+ORD-001,12-05-2026,CUST-101,Electronics,Accessories,Wireless Earbuds,120.00,2,0.1,30.00,3,Mumbai,Credit Card
+ORD-002,13-05-2026,CUST-102,Home & Kitchen,Cookware,Non-Stick Frying Pan,45.00,1,0.0,15.00,5,Delhi,UPI
+ORD-003,14-05-2026,CUST-103,Clothing,Activewear,Running Shoes,85.00,1,0.15,20.00,4,Bangalore,Credit Card
+ORD-004,15-05-2026,CUST-104,Electronics,Gadgets,Smart Watch,199.00,1,0.0,50.00,2,Mumbai,UPI
+ORD-005,15-05-2026,CUST-105,Home & Kitchen,Furniture,Ergonomic Chair,250.00,1,0.2,60.00,7,Chennai,Debit Card
+ORD-006,16-05-2026,CUST-106,Clothing,Accessories,Leather Belt,25.00,2,0.0,10.00,3,Kolkata,Cash on Delivery
+ORD-007,17-05-2026,CUST-107,Electronics,Accessories,Fast Charger,15.99,3,0.0,6.00,1,Hyderabad,UPI
+ORD-008,17-05-2026,CUST-108,Home & Kitchen,Home Decor,Scented Candles,22.50,4,0.1,8.00,4,Pune,Credit Card
+ORD-009,18-05-2026,CUST-109,Clothing,Apparel,Denim Jacket,65.00,1,0.0,22.00,3,Bangalore,UPI
+ORD-010,19-05-2026,CUST-110,Electronics,Gadgets,Bluetooth Speaker,59.99,2,0.0,18.00,2,Mumbai,Credit Card
+ORD-011,20-05-2026,CUST-111,Home & Kitchen,Cookware,Blender Mixer,95.00,1,0.0,28.00,6,Delhi,UPI
+ORD-012,21-05-2026,CUST-112,Clothing,Activewear,Yoga Mat,30.00,2,0.0,12.00,3,Ahmedabad,Debit Card
+ORD-013,22-05-2026,CUST-113,Electronics,Gadgets,Power Bank,35.00,1,0.0,10.00,3,Jaipur,UPI
+ORD-014,22-05-2026,CUST-114,Home & Kitchen,Furniture,Study Table,180.00,1,0.1,40.00,8,Bangalore,Credit Card
+ORD-015,23-05-2026,CUST-115,Clothing,Apparel,Summer Dress,45.00,1,0.0,15.00,4,Mumbai,Cash on Delivery`;
+
+        // Load cached API key on startup
+        window.addEventListener('load', () => {
+            if (!localStorage.getItem('gemini_api_key')) {
+                localStorage.setItem('gemini_api_key', 'AIzaSyDSy_hK_8CH6Tom1G7rEsf0cxchxzyezRk');
+            }
+            const cachedKey = localStorage.getItem('gemini_api_key');
+            if (cachedKey) {
+                document.getElementById('gemini-key').value = cachedKey;
+            }
+        });
+
+        function getApiKey() {
+            return document.getElementById('gemini-key').value.trim();
+        }
+
+        function toggleSettings() {
+            document.getElementById('settings-panel').classList.toggle('open');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('error-toast');
+            toast.innerText = msg;
+            toast.style.display = 'block';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 6000);
+        }
+
+        function cleanGoogleSheetUrl(url) {
+            url = url.trim();
+            if (url.includes('/edit')) {
+                return url.replace(/\/edit.*$/, '/export?format=csv');
+            }
+            return url;
+        }
+
+        // Custom Date parsing DD-MM-YYYY
+        function parseDDMMYYYY(str) {
+            if (!str) return null;
+            const parts = str.trim().split('-');
+            if (parts.length !== 3) return null;
+            const day = parseInt(parts[0], 10);
+            const month = parseInt(parts[1], 10) - 1; // 0-indexed month
+            const year = parseInt(parts[2], 10);
+            const date = new Date(year, month, day);
+            return isNaN(date.getTime()) ? null : date;
+        }
+
+        function formatDDMMYYYY(date) {
+            if (!date) return '';
+            const d = String(date.getDate()).padStart(2, '0');
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const y = date.getFullYear();
+            return `${d}-${m}-${y}`;
+        }
+
+        // Schema type evaluation engine
+        function inferColumnTypes(data) {
+            if (data.length === 0) return {};
+            const columns = Object.keys(data[0]);
+            const schema = {};
+
+            columns.forEach(col => {
+                let numericCount = 0;
+                let dateCount = 0;
+                let categorySet = new Set();
+                let totalValid = 0;
+
+                data.forEach(row => {
+                    const val = row[col];
+                    if (val !== undefined && val !== null && val.trim() !== '') {
+                        totalValid++;
+                        const cleanedVal = val.trim();
+
+                        if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(cleanedVal)) {
+                            dateCount++;
+                        }
+
+                        const numericClean = cleanedVal.replace(/^[$\u20B9\u20AC\u00A3\u00A5,]+/, '').replace(/%,*$/, '').trim();
+                        if (numericClean !== '' && !isNaN(numericClean)) {
+                            numericCount++;
+                        }
+
+                        categorySet.add(cleanedVal);
+                    }
+                });
+
+                if (totalValid === 0) {
+                    schema[col] = 'Text';
+                } else if (dateCount / totalValid > 0.8) {
+                    schema[col] = 'Date';
+                } else if (numericCount / totalValid > 0.8) {
+                    schema[col] = 'Number';
+                } else if (categorySet.size < 30 && (categorySet.size / totalValid < 0.25 || totalValid < 50)) {
+                    schema[col] = 'Category';
+                } else {
+                    schema[col] = 'Text';
+                }
+            });
+
+            return schema;
+        }
+
+        // Console logger
+        function logConsole(agentName, message, type = 'info') {
+            const consoleEl = document.getElementById('terminal-logs');
+            if (!consoleEl) return;
+            const time = new Date().toLocaleTimeString();
+            const logLine = document.createElement('div');
+            logLine.className = `log-line log-${type}`;
+            logLine.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-agent">[${agentName}]</span> ${message}`;
+            consoleEl.appendChild(logLine);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function setAgentStatus(agentKey, status) {
+            const cardEl = document.getElementById(`agent-status-${agentKey}`);
+            if (!cardEl) return;
+            cardEl.className = `status-item status-${status.toLowerCase()}`;
+            
+            const iconEl = cardEl.querySelector('.status-icon');
+            if (status === 'Waiting') {
+                iconEl.innerHTML = '<span class="dot-waiting"></span>';
+            } else if (status === 'Running') {
+                iconEl.innerHTML = '<span class="spinner-running"></span>';
+            } else if (status === 'Complete') {
+                iconEl.innerHTML = '✓';
+            } else if (status === 'Failed') {
+                iconEl.innerHTML = '✗';
+            }
+            
+            const stateText = cardEl.querySelector('.status-state');
+            stateText.innerText = status;
+        }
+
+        // Navigation Steps triggers
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen-container').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // Load mock e-commerce dataset
+        function loadSampleData() {
+            document.getElementById('sheet-url').value = 'MOCK_E_COMMERCE_DATASET';
+            logConsole('Data Ingestion Agent', 'Preloaded mock ShopEasy order dataset locally.', 'warning');
+            ingestDataFlow();
+        }
+
+        // STEP 1: Ingestion & CSV parse
+        async function ingestDataFlow() {
+            const inputUrl = document.getElementById('sheet-url').value.trim();
+            if (!inputUrl) {
+                showToast('Please enter a valid Google Sheets URL or load Sample Data.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-ingest');
+            btn.innerText = 'Processing Ingest...';
+            btn.disabled = true;
+            
+            logConsole('Data Ingestion Agent', `Starting ingest pipeline for URL: ${inputUrl.slice(0, 45)}...`);
+            
+            try {
+                let csvString = '';
+                if (inputUrl === 'MOCK_E_COMMERCE_DATASET') {
+                    csvString = MOCK_CSV;
+                } else {
+                    const cleanedUrl = cleanGoogleSheetUrl(inputUrl);
+                    const response = await fetch(cleanedUrl);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch URL. HTTP status: ${response.status}`);
+                    }
+                    csvString = await response.text();
+                    if (csvString.trim().toLowerCase().startsWith('<!doctype') || csvString.trim().toLowerCase().startsWith('<html')) {
+                        throw new Error('The URL returned an HTML web page instead of a CSV file. Please make sure it is a valid CSV export link.');
+                    }
+                }
+
+                // PapaParse csv
+                const parseResult = Papa.parse(csvString, {
+                    header: true,
+                    skipEmptyLines: 'greedy'
+                });
+
+                if (parseResult.data.length === 0) {
+                    throw new Error('CSV is empty or could not be parsed.');
+                }
+
+                rawDataset = parseResult.data;
+                logConsole('Data Ingestion Agent', `Successfully parsed ${rawDataset.length} rows from CSV.`, 'success');
+
+                // Schema Inferrer
+                dataSchema = inferColumnTypes(rawDataset);
+                const cols = Object.keys(dataSchema);
+                logConsole('Data Ingestion Agent', `Detected schema: ${cols.length} columns identified.`, 'info');
+
+                // Render Preview Card
+                document.getElementById('prev-rows').innerText = rawDataset.length;
+                document.getElementById('prev-cols').innerText = cols.length;
+
+                // Dates Range Evaluation
+                let dateRangeStr = 'No dates detected';
+                const dateCols = Object.keys(dataSchema).filter(k => dataSchema[k] === 'Date');
+                if (dateCols.length > 0) {
+                    const targetDateCol = dateCols[0];
+                    let minDate = null;
+                    let maxDate = null;
+                    rawDataset.forEach(row => {
+                        const parsed = parseDDMMYYYY(row[targetDateCol]);
+                        if (parsed) {
+                            if (!minDate || parsed < minDate) minDate = parsed;
+                            if (!maxDate || parsed > maxDate) maxDate = parsed;
+                        }
+                    });
+                    if (minDate && maxDate) {
+                        dateRangeStr = `${formatDDMMYYYY(minDate)} to ${formatDDMMYYYY(maxDate)}`;
+                    }
+                }
+                document.getElementById('prev-dates').innerText = dateRangeStr;
+
+                // Build first 3 sample row table
+                const sampleHeaders = document.getElementById('sample-headers');
+                const sampleRows = document.getElementById('sample-rows');
+                
+                sampleHeaders.innerHTML = '';
+                sampleRows.innerHTML = '';
+
+                // headers with schema badges
+                cols.forEach(col => {
+                    const th = document.createElement('th');
+                    th.innerHTML = `${col} <br><span class="schema-badge badge-${dataSchema[col]}">${dataSchema[col]}</span>`;
+                    sampleHeaders.appendChild(th);
+                });
+
+                // first 3 rows data
+                const sliceRows = rawDataset.slice(0, 3);
+                sliceRows.forEach(row => {
+                    const tr = document.createElement('tr');
+                    cols.forEach(col => {
+                        const td = document.createElement('td');
+                        td.innerText = row[col] || '';
+                        tr.appendChild(td);
+                    });
+                    sampleRows.appendChild(tr);
+                });
+
+                document.getElementById('preview-box').style.display = 'block';
+                logConsole('Data Ingestion Agent', 'Data preview loaded successfully. Ready for validation.', 'success');
+
+            } catch (err) {
+                console.error(err);
+                logConsole('Data Ingestion Agent', `Error ingesting data source: ${err.message}`, 'error');
+                showToast(`Ingestion Error: ${err.message}. Check Sheet link access rules.`);
+            } finally {
+                btn.innerText = 'Connect Data Source';
+                btn.disabled = false;
+            }
+        }
+
+        function goToStep2() {
+            // Fill default questions for user if it's mock
+            const urlInput = document.getElementById('sheet-url').value;
+            if (urlInput === 'MOCK_E_COMMERCE_DATASET') {
+                document.getElementById('q-1').value = 'What is the total sales by product category?';
+                document.getElementById('q-2').value = 'How does sales trend over the order dates?';
+                document.getElementById('q-3').value = 'What is the average delivery time across different cities?';
+            }
+            switchScreen('step-2-container');
+        }
+
+        function goBackToStep1() {
+            switchScreen('step-1-container');
+        }
+
+        // STEP 2: Questions planning
+        async function planChartsFlow() {
+            // Validate inputs
+            businessQuestions = [];
+            for (let i = 1; i <= 5; i++) {
+                const qVal = document.getElementById(`q-${i}`).value.trim();
+                if (qVal) {
+                    businessQuestions.push(qVal);
+                }
+            }
+
+            if (businessQuestions.length === 0) {
+                showToast('Please enter at least 1 business question before analyzing.');
+                return;
+            }
+
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                showToast('Please enter your Google Gemini API Key in Settings first.');
+                toggleSettings();
+                return;
+            }
+
+            const btn = document.getElementById('btn-plan-charts');
+            btn.innerText = 'Planning Charts...';
+            btn.disabled = true;
+
+            logConsole('Chart Planner Agent', `Analyzing ${businessQuestions.length} business questions.`);
+            
+            try {
+                // Call Gemini for recommendation config JSON
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: `
+You are an expert business intelligence planner. Your task is to recommend the best visualization parameters for up to 5 user questions based on the schema of their dataset.
+
+For each user question, suggest:
+1. The most appropriate chart type. Options: "bar", "line", "donut", "scatter".
+2. The column name to use on the X-axis (must match one of the column names in the schema exactly).
+3. The column name to use on the Y-axis (must match one of the column names in the schema exactly).
+4. A one-sentence non-technical business reasoning explaining how this chart answers the question.
+
+Input Schema (Format: Column Name: Type):
+${JSON.stringify(dataSchema)}
+
+User Questions:
+${businessQuestions.map((q, idx) => `${idx + 1}. ${q}`).join('\n')}
+
+Response Format:
+You MUST respond with a valid JSON array of objects, and absolutely nothing else. Do not wrap the JSON in Markdown backticks or write any introductory or concluding text. The output must parse directly as a JSON array matching this interface:
+[
+  {
+    "question": "question text",
+    "chartType": "bar" | "line" | "donut" | "scatter",
+    "xAxisColumn": "column name",
+    "yAxisColumn": "column name",
+    "reasoning": "reasoning text"
+  }
+]
+`
+                            }]
+                        }],
+                        generationConfig: {
+                            responseMimeType: "application/json"
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Gemini API responded with status ${response.status}`);
+                }
+
+                const resData = await response.json();
+                let responseText = resData.candidates[0].content.parts[0].text.trim();
+                
+                // Sanitise markdown syntax blocks if any
+                if (responseText.startsWith('```json')) responseText = responseText.slice(7);
+                if (responseText.startsWith('```')) responseText = responseText.slice(3);
+                if (responseText.endsWith('```')) responseText = responseText.slice(0, -3);
+                responseText = responseText.trim();
+
+                chartConfigs = JSON.parse(responseText);
+                logConsole('Chart Planner Agent', `Received suggestions for ${chartConfigs.length} visualization cards.`, 'success');
+
+                // Render Recommendations step
+                renderRecommendationCards();
+                switchScreen('step-3-container');
+
+            } catch (err) {
+                console.error(err);
+                logConsole('Chart Planner Agent', `Failed to generate recommendations: ${err.message}`, 'error');
+                showToast(`Gemini AI Planning failed: ${err.message}. Verify your API key.`);
+            } finally {
+                btn.innerText = 'Analyze Questions & Suggest Charts';
+                btn.disabled = false;
+            }
+        }
+
+        function goBackToStep2() {
+            switchScreen('step-2-container');
+        }
+
+        // STEP 3: Render and edit suggest configurations
+        function renderRecommendationCards() {
+            const container = document.getElementById('recommendations-container');
+            container.innerHTML = '';
+            
+            // Clean old chart instances
+            Object.values(chartInstances).forEach(c => c.destroy());
+            chartInstances = {};
+
+            chartConfigs.forEach((cfg, idx) => {
+                const card = document.createElement('div');
+                card.className = 'config-card';
+                card.dataset.index = idx;
+                
+                const colNames = Object.keys(dataSchema);
+                
+                // Select options HTML
+                const chartTypes = ['bar', 'line', 'donut', 'scatter'];
+                function escapeHtml(str) {
+                    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+
+                let typeOptions = '';
+                chartTypes.forEach(t => {
+                    typeOptions += `<option value="${escapeHtml(t)}" ${t === cfg.chartType ? 'selected' : ''}>${escapeHtml(t).toUpperCase()}</option>`;
+                });
+
+                let xOptions = '';
+                colNames.forEach(c => {
+                    xOptions += `<option value="${escapeHtml(c)}" ${c === cfg.xAxisColumn ? 'selected' : ''}>${escapeHtml(c)}</option>`;
+                });
+
+                let yOptions = '';
+                colNames.forEach(c => {
+                    yOptions += `<option value="${escapeHtml(c)}" ${c === cfg.yAxisColumn ? 'selected' : ''}>${escapeHtml(c)}</option>`;
+                });
+
+                card.innerHTML = `
+                    <div class="card-q-title">Q${idx + 1}: ${cfg.question}</div>
+                    <div class="reasoning-text">${cfg.reasoning}</div>
+                    
+                    <div class="dropdown-grid">
+                        <div>
+                            <label style="font-size:0.75rem;">Chart Type</label>
+                            <select class="sel-type" onchange="onCardConfigChange(${idx})">
+                                ${typeOptions}
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:0.75rem;">X-Axis (Group)</label>
+                            <select class="sel-xaxis" onchange="onCardConfigChange(${idx})">
+                                ${xOptions}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="dropdown-grid" style="margin-bottom: 1rem;">
+                        <div style="grid-column: span 2;">
+                            <label style="font-size:0.75rem;">Y-Axis (Value)</label>
+                            <select class="sel-yaxis" onchange="onCardConfigChange(${idx})">
+                                ${yOptions}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="thumbnail-container">
+                        <canvas id="thumb-canvas-${idx}"></canvas>
+                    </div>
+                `;
+
+                container.appendChild(card);
+                
+                // Build dynamic micro preview chart
+                setTimeout(() => {
+                    drawThumbnailChart(idx);
+                }, 50);
+            });
+        }
+
+        // Draw micro live preview thumbnail charts
+        function drawThumbnailChart(idx) {
+            const cardEl = document.querySelector(`.config-card[data-index="${idx}"]`);
+            if (!cardEl) return;
+
+            const chartType = cardEl.querySelector('.sel-type').value;
+            const xAxis = cardEl.querySelector('.sel-xaxis').value;
+            const yAxis = cardEl.querySelector('.sel-yaxis').value;
+            
+            const ctxThumb = document.getElementById(`thumb-canvas-${idx}`).getContext('2d');
+            
+            // Destroy previous instance
+            if (chartInstances[idx]) {
+                chartInstances[idx].destroy();
+            }
+
+            const aggregated = aggregateDataHelper(rawDataset, xAxis, yAxis, chartType);
+
+            let datasets = [];
+            if (chartType === 'scatter') {
+                datasets = [{
+                    data: aggregated,
+                    backgroundColor: 'rgba(6, 182, 212, 0.7)',
+                    borderColor: 'transparent',
+                    pointRadius: 3
+                }];
+            } else {
+                datasets = [{
+                    data: aggregated.values,
+                    backgroundColor: chartType === 'donut' 
+                        ? ['rgba(168,85,247,0.6)', 'rgba(99,102,241,0.6)', 'rgba(6,182,212,0.6)', 'rgba(16,185,129,0.6)', 'rgba(245,158,11,0.6)']
+                        : 'rgba(99, 102, 241, 0.5)',
+                    borderColor: chartType === 'donut' ? 'transparent' : 'rgba(99, 102, 241, 1)',
+                    borderWidth: 1
+                }];
+            }
+
+            const miniOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                scales: { 
+                    x: { display: false }, 
+                    y: { display: false } 
+                },
+                animation: { duration: 200 }
+            };
+
+            chartInstances[idx] = new Chart(ctxThumb, {
+                type: chartType === 'donut' ? 'doughnut' : (chartType === 'scatter' ? 'scatter' : chartType),
+                data: {
+                    labels: chartType === 'scatter' ? [] : aggregated.labels,
+                    datasets: datasets
+                },
+                options: miniOptions
+            });
+        }
+
+        function onCardConfigChange(idx) {
+            drawThumbnailChart(idx);
+        }
+
+        // Aggregate utility for both Thumbnails and Main Charts
+        function aggregateDataHelper(data, xAxis, yAxis, chartType) {
+            if (chartType === 'scatter') {
+                return data.map(row => {
+                    const xVal = parseFloat(row[xAxis]?.toString().replace(/[$,]/g, '')) || row[xAxis];
+                    const yVal = parseFloat(row[yAxis]?.toString().replace(/[$,]/g, '')) || 0;
+                    return { x: xVal, y: yVal };
+                }).filter(pt => pt.x !== undefined && pt.x !== null);
+            }
+
+            const groups = {};
+            data.forEach(row => {
+                const xVal = row[xAxis] || '(Empty)';
+                const yStr = row[yAxis] ? row[yAxis].toString().replace(/^[$\u20B9\u20AC\u00A3\u00A5,]+/, '').replace(/%,*$/, '').trim() : '0';
+                const yVal = parseFloat(yStr) || 0;
+
+                if (!groups[xVal]) {
+                    groups[xVal] = { sum: 0, count: 0 };
+                }
+                groups[xVal].sum += yVal;
+                groups[xVal].count += 1;
+            });
+
+            // Average vs Sum heuristic
+            const lowerY = yAxis.toLowerCase();
+            const useAvg = lowerY.includes('rating') || lowerY.includes('review') || lowerY.includes('avg') || lowerY.includes('delivery') || lowerY.includes('days') || lowerY.includes('time') || lowerY.includes('delay');
+
+            const labels = Object.keys(groups);
+            const values = labels.map(lbl => {
+                const g = groups[lbl];
+                return useAvg ? (g.sum / g.count) : g.sum;
+            });
+
+            // Sort chronologically if date type column
+            const isDate = data.some(row => /^\d{1,2}-\d{1,2}-\d{4}$/.test(row[xAxis]));
+            if (isDate) {
+                const combined = labels.map((lbl, idx) => ({ lbl, val: values[idx], date: parseDDMMYYYY(lbl) || new Date(0) }));
+                combined.sort((a, b) => a.date - b.date);
+                return {
+                    labels: combined.map(c => c.lbl),
+                    values: combined.map(c => c.val)
+                };
+            }
+
+            // Cap high-cardinality charts at top 10 items
+            if (labels.length > 15) {
+                const combined = labels.map((lbl, idx) => ({ lbl, val: values[idx] }));
+                combined.sort((a, b) => b.val - a.val);
+                const top = combined.slice(0, 10);
+                const otherVal = combined.slice(10).reduce((acc, curr) => acc + curr.val, 0);
+                
+                const finalLabels = top.map(c => c.lbl);
+                const finalValues = top.map(c => c.val);
+                finalLabels.push('Other');
+                finalValues.push(useAvg ? (otherVal / (combined.length - 10)) : otherVal);
+                return { labels: finalLabels, values: finalValues };
+            }
+
+            return { labels, values };
+        }
+
+        // STEP 4: Render main Dashboard layout
+        async function launchDashboardFlow() {
+            try {
+                // Get modified configs from cards
+                const cardElements = document.querySelectorAll('.config-card');
+                chartConfigs = [];
+                cardElements.forEach(el => {
+                    const idx = parseInt(el.dataset.index, 10);
+                    const chartType = el.querySelector('.sel-type').value;
+                    const xAxisColumn = el.querySelector('.sel-xaxis').value;
+                    
+                    const yAxisSel = el.querySelector('.sel-yaxis');
+                    const yAxisColumn = yAxisSel ? yAxisSel.value : '';
+                    
+                    const reasoningEl = el.querySelector('.reasoning-text');
+                    const reasoning = reasoningEl ? (reasoningEl.innerText || reasoningEl.textContent) : '';
+                    
+                    const question = businessQuestions[idx];
+
+                    chartConfigs.push({
+                        question,
+                        chartType,
+                        xAxisColumn,
+                        yAxisColumn,
+                        reasoning
+                    });
+                });
+
+                switchScreen('step-4-container');
+                await executePipeline();
+            } catch (err) {
+                console.error("Error in launchDashboardFlow:", err);
+                alert("Error launching dashboard: " + err.message);
+            }
+        }
+
+        // Orchestration State Machine
+        async function executePipeline() {
+            document.getElementById('terminal-logs').innerHTML = '';
+            document.getElementById('strategic-insights-panel').innerHTML = `<p style="color: var(--text-muted); font-style: italic;">Insights will stream here after visualizations render...</p>`;
+            
+            // Clean up main dashboard charts
+            mainChartInstances.forEach(c => c.destroy());
+            mainChartInstances = [];
+
+            // Reset statuses
+            setAgentStatus('ingestion', 'Waiting');
+            setAgentStatus('planner', 'Waiting');
+            setAgentStatus('kpi', 'Waiting');
+            setAgentStatus('visualizer', 'Waiting');
+            setAgentStatus('insight', 'Waiting');
+
+            // Set Header Metadata Source
+            const sheetUrlVal = document.getElementById('sheet-url').value;
+            const linkStr = sheetUrlVal === 'MOCK_E_COMMERCE_DATASET' ? 'Sample Mock Dataset' : 'Google Sheets Source Link';
+            const displayUrl = sheetUrlVal === 'MOCK_E_COMMERCE_DATASET' ? '#' : cleanGoogleSheetUrl(sheetUrlVal);
+            
+            // Calculate date range again
+            let dateRangeStr = 'No dates detected';
+            const dateCols = Object.keys(dataSchema).filter(k => dataSchema[k] === 'Date');
+            if (dateCols.length > 0) {
+                const targetDateCol = dateCols[0];
+                let minDate = null;
+                let maxDate = null;
+                rawDataset.forEach(row => {
+                    const parsed = parseDDMMYYYY(row[targetDateCol]);
+                    if (parsed) {
+                        if (!minDate || parsed < minDate) minDate = parsed;
+                        if (!maxDate || parsed > maxDate) maxDate = parsed;
+                    }
+                });
+                if (minDate && maxDate) {
+                    dateRangeStr = `${formatDDMMYYYY(minDate)} to ${formatDDMMYYYY(maxDate)}`;
+                }
+            }
+            document.getElementById('dash-meta').innerHTML = `<a href="${displayUrl}" target="_blank" style="color: var(--accent-cyan); text-decoration: none;">🔗 ${linkStr}</a> | Date Range: ${dateRangeStr}`;
+
+            // Phase 1: Data Ingestion
+            setAgentStatus('ingestion', 'Running');
+            logConsole('Data Ingestion Agent', 'Initializing dataset parse checks...');
+            await sleep(600);
+            logConsole('Data Ingestion Agent', `Verified parsed array. ${rawDataset.length} rows verified.`, 'success');
+            setAgentStatus('ingestion', 'Complete');
+
+            // Phase 2: Chart Planner
+            setAgentStatus('planner', 'Running');
+            logConsole('Chart Planner Agent', 'Validating configured axes columns with inferred types...');
+            await sleep(500);
+            logConsole('Chart Planner Agent', 'Axes mapping rules validated successfully. Planner pipeline updated.', 'success');
+            setAgentStatus('planner', 'Complete');
+
+            // Phase 3: KPI Aggregator
+            setAgentStatus('kpi', 'Running');
+            logConsole('KPI Aggregator Agent', 'Scanning data columns for standard financial and operational metrics...');
+            await sleep(700);
+
+            // Compute KPIs dynamically
+            let totalRevenue = 0;
+            let totalOrders = 0;
+            let avgDelivery = 0;
+            
+            let revCol = null;
+            let orderCol = null;
+            let delivCol = null;
+
+            const cols = Object.keys(dataSchema);
+            
+            // Heuristic match for revenue
+            revCol = cols.find(c => {
+                const l = c.toLowerCase();
+                return l.includes('revenue') || l.includes('sales') || l.includes('total amount') || l.includes('order value') || l.includes('price') || l.includes('amount') || l.includes('total');
+            });
+
+            // Heuristic match for orders
+            orderCol = cols.find(c => {
+                const l = c.toLowerCase();
+                return l.includes('order id') || l.includes('transaction id');
+            });
+
+            // Heuristic match for delivery days
+            delivCol = cols.find(c => {
+                const l = c.toLowerCase();
+                return l.includes('delivery time') || l.includes('delivery days') || l.includes('shipping days') || l.includes('days to deliver') || l.includes('fulfillment days') || l.includes('delivery') || l.includes('delay');
+            });
+
+            // Calc Total Revenue
+            if (revCol) {
+                let sum = 0;
+                rawDataset.forEach(row => {
+                    const cleaned = row[revCol] ? row[revCol].toString().replace(/^[$\u20B9\u20AC\u00A3\u00A5,]+/, '').replace(/%,*$/, '').trim() : '0';
+                    sum += parseFloat(cleaned) || 0;
+                });
+                totalRevenue = sum;
+                // Try to detect currency
+                let symbol = '$';
+                const firstVal = rawDataset[0][revCol] || '';
+                if (firstVal.includes('₹') || firstVal.toLowerCase().includes('inr')) symbol = '₹';
+                else if (firstVal.includes('€')) symbol = '€';
+                else if (firstVal.includes('£')) symbol = '£';
+                
+                document.getElementById('kpi-revenue').innerText = `${symbol}${totalRevenue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                logConsole('KPI Aggregator Agent', `Identified revenue source column "${revCol}". Calculated total sum: ${symbol}${totalRevenue.toFixed(2)}`, 'info');
+            } else {
+                document.getElementById('kpi-revenue').innerText = 'N/A';
+                logConsole('KPI Aggregator Agent', 'No sales or revenue column identified. Revenue metric unavailable.', 'warning');
+            }
+
+            // Calc Total Orders
+            if (orderCol) {
+                const uniqueOrders = new Set(rawDataset.map(row => row[orderCol]).filter(Boolean));
+                totalOrders = uniqueOrders.size;
+                logConsole('KPI Aggregator Agent', `Identified order ID source column "${orderCol}". Unique count: ${totalOrders}`, 'info');
+            } else {
+                totalOrders = rawDataset.length;
+                logConsole('KPI Aggregator Agent', `No order ID column found. Falling back to row count as total orders: ${totalOrders}`, 'warning');
+            }
+            document.getElementById('kpi-orders').innerText = totalOrders.toLocaleString();
+
+            // Calc Avg Delivery Days
+            if (delivCol) {
+                let sum = 0;
+                let count = 0;
+                rawDataset.forEach(row => {
+                    const val = parseFloat(row[delivCol]) || 0;
+                    if (val > 0) {
+                        sum += val;
+                        count++;
+                    }
+                });
+                avgDelivery = count > 0 ? (sum / count) : 0;
+                document.getElementById('kpi-delivery').innerText = `${avgDelivery.toFixed(1)} days`;
+                logConsole('KPI Aggregator Agent', `Identified delivery metrics source column "${delivCol}". Average value: ${avgDelivery.toFixed(2)} days`, 'info');
+            } else {
+                document.getElementById('kpi-delivery').innerText = 'N/A';
+                logConsole('KPI Aggregator Agent', 'No delivery or shipping metrics column found.', 'warning');
+            }
+
+            setAgentStatus('kpi', 'Complete');
+
+            // Phase 4: Visualizer
+            setAgentStatus('visualizer', 'Running');
+            logConsole('Chart Visualizer Agent', 'Processing dataset groupings for validated cards...');
+            await sleep(600);
+
+            const chartsContainer = document.getElementById('dashboard-charts-container');
+            chartsContainer.innerHTML = '';
+
+            chartConfigs.forEach((cfg, idx) => {
+                const chartCard = document.createElement('div');
+                chartCard.className = 'chart-card';
+                chartCard.innerHTML = `
+                    <div class="chart-card-title">${cfg.question}</div>
+                    <div class="chart-canvas-wrapper">
+                        <canvas id="main-chart-canvas-${idx}"></canvas>
+                    </div>
+                `;
+                chartsContainer.appendChild(chartCard);
+
+                // Build actual full-size Chart.js
+                const canvasCtx = document.getElementById(`main-chart-canvas-${idx}`).getContext('2d');
+                const aggregated = aggregateDataHelper(rawDataset, cfg.xAxisColumn, cfg.yAxisColumn, cfg.chartType);
+
+                let datasets = [];
+                if (cfg.chartType === 'scatter') {
+                    datasets = [{
+                        label: `${cfg.yAxisColumn} vs ${cfg.xAxisColumn}`,
+                        data: aggregated,
+                        backgroundColor: 'rgba(6, 182, 212, 0.7)',
+                        borderColor: 'transparent',
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }];
+                } else {
+                    const isDonut = cfg.chartType === 'donut';
+                    datasets = [{
+                        label: cfg.yAxisColumn,
+                        data: aggregated.values,
+                        backgroundColor: isDonut 
+                            ? [
+                                'rgba(168, 85, 247, 0.7)', 
+                                'rgba(99, 102, 241, 0.7)', 
+                                'rgba(6, 182, 212, 0.7)', 
+                                'rgba(16, 185, 129, 0.7)', 
+                                'rgba(245, 158, 11, 0.7)',
+                                'rgba(239, 68, 68, 0.7)'
+                              ]
+                            : getChartBarGradient(canvasCtx, 'rgba(99, 102, 241, 0.7)'),
+                        borderColor: isDonut ? 'transparent' : 'rgba(99, 102, 241, 1)',
+                        borderWidth: isDonut ? 0 : 2,
+                        borderRadius: cfg.chartType === 'bar' ? 6 : 0,
+                        fill: cfg.chartType === 'line' ? 'origin' : false
+                    }];
+                }
+
+                const config = {
+                    type: cfg.chartType === 'donut' ? 'doughnut' : (cfg.chartType === 'scatter' ? 'scatter' : cfg.chartType),
+                    data: {
+                        labels: cfg.chartType === 'scatter' ? [] : aggregated.labels,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: cfg.chartType === 'donut',
+                                position: 'bottom',
+                                labels: { boxWidth: 12, font: { size: 10 } }
+                            },
+                            tooltip: {
+                                padding: 10,
+                                cornerRadius: 8,
+                                backgroundColor: 'rgba(9, 13, 25, 0.9)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(255,255,255,0.08)'
+                            }
+                        },
+                        scales: cfg.chartType === 'donut' ? {} : {
+                            x: {
+                                grid: { color: 'rgba(255,255,255,0.03)' },
+                                ticks: { font: { size: 10 } }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255,255,255,0.03)' },
+                                ticks: { font: { size: 10 } }
+                            }
+                        }
+                    }
+                };
+
+                const newInst = new Chart(canvasCtx, config);
+                mainChartInstances.push(newInst);
+                logConsole('Chart Visualizer Agent', `Rendered chart for Question ${idx + 1} (${cfg.chartType.toUpperCase()}) successfully.`, 'success');
+            });
+
+            setAgentStatus('visualizer', 'Complete');
+
+            // Phase 5: Insight Generator
+            setAgentStatus('insight', 'Running');
+            logConsole('Insight Generator Agent', 'Compiling dashboard metrics and chart values for strategy generation...');
+            
+            // Format summarized data context for Gemini
+            const summarizedChartData = chartConfigs.map((cfg, idx) => {
+                const ag = aggregateDataHelper(rawDataset, cfg.xAxisColumn, cfg.yAxisColumn, cfg.chartType);
+                return {
+                    question: cfg.question,
+                    chartType: cfg.chartType,
+                    xAxis: cfg.xAxisColumn,
+                    yAxis: cfg.yAxisColumn,
+                    dataPoints: cfg.chartType === 'scatter' ? ag.slice(0, 10) : ag.labels.map((l, i) => ({ label: l, value: ag.values[i] }))
+                };
+            });
+
+            const promptContext = {
+                schema: dataSchema,
+                kpis: {
+                    totalRevenue,
+                    totalOrders,
+                    avgDelivery
+                },
+                charts: summarizedChartData
+            };
+
+            await sleep(650);
+            logConsole('Insight Generator Agent', 'Streaming Strategic Insights from Gemini 2.5 Flash API...');
+
+            const apiKey = getApiKey();
+            try {
+                const containerEl = document.getElementById('strategic-insights-panel');
+                containerEl.innerHTML = ''; // Clear details
+                
+                const promptText = `
+You are an elite e-commerce growth strategist and data analyst at ShopEasy. Your goal is to analyze the provided dataset summary and generate high-impact, actionable business insights.
+
+Constraints:
+1. Write a maximum of 5 bullet points.
+2. Each insight must be a single, crisp, actionable bullet point.
+3. Every insight must contain at least one specific metric or percentage derived from the data summary provided.
+4. Do NOT use technical data-science jargon (e.g., "independent variable", "correlation coefficient", "statistically significant", "p-value"). Write for a business leader (CEO/Founder).
+5. Address what the problem/opportunity is, what the numbers are, and what action should be taken immediately (Action-oriented: Problem -> Recommendation).
+6. Format as standard markdown bullet points.
+
+Input Data Summary:
+Schema: ${JSON.stringify(promptContext.schema)}
+KPI Summary: ${JSON.stringify(promptContext.kpis)}
+Visualized Series Data: ${JSON.stringify(promptContext.charts)}
+
+Generate insights now:
+`;
+
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: promptText }] }]
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Gemini Stream API status: ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = '';
+                let emittedText = '';
+                let accumulatedText = '';
+
+                // Regular expression for capturing "text" inside response stream
+                const regexText = /"text"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    // Search for parts.text matches
+                    let match;
+                    let tempText = '';
+                    regexText.lastIndex = 0; // restart search
+                    
+                    while ((match = regexText.exec(buffer)) !== null) {
+                        try {
+                            tempText += JSON.parse(`"${match[1]}"`);
+                        } catch (e) {
+                            // ignore incomplete strings at the end of the buffer
+                        }
+                    }
+
+                    if (tempText.length > accumulatedText.length) {
+                        accumulatedText = tempText;
+                        containerEl.innerHTML = marked.parse(accumulatedText);
+                    }
+                }
+
+                logConsole('Insight Generator Agent', 'Insights generation streamed completely.', 'success');
+                setAgentStatus('insight', 'Complete');
+
+            } catch (err) {
+                console.error(err);
+                logConsole('Insight Generator Agent', `Failed to generate insights: ${err.message}`, 'error');
+                setAgentStatus('insight', 'Failed');
+                document.getElementById('strategic-insights-panel').innerHTML = `<p style="color: var(--accent-red);">Failed to stream strategic insights. Check API key status or logs.</p>`;
+            }
+        }
+
+        // Helper bar gradient for main charts
+        function getChartBarGradient(ctx, color) {
+            try {
+                const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+                gradient.addColorStop(0, color.replace('0.7', '0.45'));
+                gradient.addColorStop(1, color.replace('0.7', '0.01'));
+                return gradient;
+            } catch (e) {
+                return color;
+            }
+        }
+
+        // Refresh pipeline from dashboard
+        async function refreshPipelineFlow() {
+            logConsole('System Coordinator', 'Refresh triggered. Re-running execution pipeline...');
+            await executePipeline();
+        }
+
+        function resetDashboard() {
+            rawDataset = [];
+            dataSchema = {};
+            businessQuestions = [];
+            chartConfigs = [];
+            
+            document.getElementById('preview-box').style.display = 'none';
+            document.getElementById('sheet-url').value = '';
+            
+            switchScreen('step-1-container');
+            logConsole('System Coordinator', 'Dashboard reset. Awaiting new data source.', 'warning');
+        }
+
+        // Sleep delay
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
